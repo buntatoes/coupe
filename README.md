@@ -10,12 +10,9 @@
 
 ---
 
-> [!NOTE]
-> **Developer's Note:** I started this project simply because I enjoy building things—it was never intended for, nor expected to see, widespread adoption. I built it as a gamer as personal insurance in case Valve ever steps away from Proton or Linux gaming. Because Proton's GPL and licensing constraints are difficult to work around, this stack is meant to serve as a cleaner, faster alternative.
-
 ## Overview
 
-**Coupe** replaces `graphene` from scratch in **Zig** using native `@Vector(4, f32)` SIMD operations and zero third-party dependencies. It produces both a native Zig/C static library (`libcoupe.a`) and a drop-in `libgraphene-1.0.so` shared library + C headers for GStreamer's OpenGL plugin pipeline inside **Pisco**.
+**Coupe** replaces `graphene` from scratch in **Zig** using native `@Vector(4, f32)` SIMD operations and zero third-party dependencies. It produces both a native Zig/C static library (`libcoupe.a`) and a drop-in `libgraphene-1.0.so` shared library + C headers with **100% `gst-plugins-base` `libgraphene-1.0` C-ABI parity** (vectors, points, sizes, rectangles, matrices, quaternions, Euler angles, planes, boxes, triangles, frustums, spheres, rays, and quads) for GStreamer's OpenGL plugin pipeline inside **Pisco**.
 
 ## Building & Testing
 
@@ -26,10 +23,11 @@ zig build test --summary all
 zig build -Doptimize=ReleaseSafe -Dglibc-compat=true
 ```
 
-## License
+## Licensing & Attribution
 
-Licensed under the **Apache License 2.0** (`Apache-2.0`). See [LICENSE](LICENSE).
+- **Source Code (Apache-2.0)**: All source code in this repository is `Copyright (c) 2026 buntatoes` and licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE).
+- **Name & Logo (All Rights Reserved)**: The **Coupe** name, wordmark, and logo (`assets/coupe-logo.png`) are `Copyright (c) 2026 buntatoes. All rights reserved.` The Apache License 2.0 does not grant trademark rights to use the Coupe name or logo except as required for reasonable and customary attribution.
 
-## Trademark & Non-Affiliation Notice
+## Trademarks & Non-Affiliation
 
-Coupe is an independent from-scratch SIMD math library and is not affiliated with or endorsed by the upstream Graphene project. C-ABI compatibility headers and symbols are provided strictly for interoperability.
+Coupe is an independent from-scratch SIMD math library by `buntatoes` and is not affiliated with, endorsed by, or sponsored by the upstream Graphene project, the GStreamer project, or Valve Corporation. Steam and Proton are trademarks or registered trademarks of Valve Corporation. C-ABI compatibility headers and `graphene_*` symbols are provided strictly for technical interoperability.
