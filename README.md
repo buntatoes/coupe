@@ -29,3 +29,7 @@ zig build -Doptimize=ReleaseSafe -Dglibc-compat=true
 ## License
 
 Licensed under the **Apache License 2.0** (`Apache-2.0`). See [LICENSE](LICENSE).
+
+## Trademark & Non-Affiliation Notice
+
+Coupe is an independent from-scratch SIMD math library and is not affiliated with or endorsed by the upstream Graphene project. C-ABI compatibility headers and symbols are provided strictly for interoperability.

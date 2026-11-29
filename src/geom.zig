@@ -34,6 +34,10 @@ pub const Point3D = extern struct {
     pub fn toVec3(self: Point3D) vec.Vec3 {
         return vec.Vec3.init(self.x, self.y, self.z);
     }
+
+    pub fn scale(self: Point3D, factor: f32) Point3D {
+        return init(self.x * factor, self.y * factor, self.z * factor);
+    }
 };
 
 pub const Size = extern struct {
@@ -116,4 +120,42 @@ pub const Box = extern struct {
 pub const Sphere = extern struct {
     center: vec.Vec3 = vec.Vec3.zero(),
     radius: f32 = 0,
+};
+
+pub const Plane = extern struct {
+    normal: vec.Vec3 = vec.Vec3.init(0, 0, 1),
+    constant: f32 = 0,
+
+    pub fn fromPoints(a: Point3D, b: Point3D, c: Point3D) Plane {
+        const va = a.toVec3();
+        const ab = vec.Vec3.sub(b.toVec3(), va);
+        const ac = vec.Vec3.sub(c.toVec3(), va);
+        const n = vec.Vec3.cross(ab, ac).normalize();
+        const d = -vec.Vec3.dot(n, va);
+        return .{ .normal = n, .constant = d };
+    }
+};
+
+pub const Ray = extern struct {
+    origin: vec.Vec3 = vec.Vec3.zero(),
+    direction: vec.Vec3 = vec.Vec3.init(0, 0, -1),
+
+    pub fn fromVec3(origin: ?vec.Vec3, direction: ?vec.Vec3) Ray {
+        return .{
+            .origin = origin orelse vec.Vec3.zero(),
+            .direction = if (direction) |d| d.normalize() else vec.Vec3.zero(),
+        };
+    }
+
+    pub fn distanceToPlane(self: Ray, p: Plane) f32 {
+        const denom = vec.Vec3.dot(p.normal, self.direction);
+        if (@abs(denom) < 1e-12) return std.math.inf(f32);
+        const t = -(vec.Vec3.dot(p.normal, self.origin) + p.constant) / denom;
+        return if (t >= 0.0) t else std.math.inf(f32);
+    }
+
+    pub fn positionAt(self: Ray, t: f32) Point3D {
+        const p = vec.Vec3.add(self.origin, self.direction.scale(t));
+        return Point3D.init(p.getX(), p.getY(), p.getZ());
+    }
 };

@@ -94,6 +94,32 @@ pub const Matrix = extern struct {
         };
     }
 
+    pub fn fromLookAt(eye: vec.Vec3, center: vec.Vec3, up: vec.Vec3) Matrix {
+        const z = vec.Vec3.sub(eye, center).normalize();
+        const x = vec.Vec3.cross(up, z).normalize();
+        const y = vec.Vec3.cross(z, x);
+        return .{
+            .x = .{ x.getX(), y.getX(), z.getX(), 0 },
+            .y = .{ x.getY(), y.getY(), z.getY(), 0 },
+            .z = .{ x.getZ(), y.getZ(), z.getZ(), 0 },
+            .w = .{ -vec.Vec3.dot(x, eye), -vec.Vec3.dot(y, eye), -vec.Vec3.dot(z, eye), 1 },
+        };
+    }
+
+    pub fn transformVec3(self: Matrix, v: vec.Vec3) vec.Vec3 {
+        const r = self.transformVec4(vec.Vec4.init(v.getX(), v.getY(), v.getZ(), 0.0));
+        return vec.Vec3.init(r.getX(), r.getY(), r.getZ());
+    }
+
+    pub fn transformPoint3D(self: Matrix, px: f32, py: f32, pz: f32) [3]f32 {
+        const r = self.transformVec4(vec.Vec4.init(px, py, pz, 1.0));
+        const w = r.getW();
+        if (@abs(w) > 1e-12 and @abs(w - 1.0) > 1e-6) {
+            return .{ r.getX() / w, r.getY() / w, r.getZ() / w };
+        }
+        return .{ r.getX(), r.getY(), r.getZ() };
+    }
+
     pub fn multiply(a: Matrix, b: Matrix) Matrix {
         const mulRow = struct {
             fn f(r: [4]f32, m: Matrix) [4]f32 {

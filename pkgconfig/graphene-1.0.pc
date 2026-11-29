@@ -1,0 +1,10 @@
+prefix=${pcfiledir}/../..
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+
+Name: Coupe (graphene-1.0 compatible)
+Description: Coupe independent SIMD math library providing graphene-1.0 C-ABI compatibility (not affiliated with Graphene)
+Version: 1.10.8
+Libs: -L${libdir} -lgraphene-1.0 -lm
+Cflags: -I${includedir}/graphene-1.0

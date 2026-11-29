@@ -43,11 +43,16 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(coupe_static);
 
-    // Install C headers.
+    // Install C headers and relocatable pkg-config descriptor.
     b.installDirectory(.{
         .source_dir = b.path("include"),
         .install_dir = .header,
         .install_subdir = "",
+    });
+    b.installDirectory(.{
+        .source_dir = b.path("pkgconfig"),
+        .install_dir = .lib,
+        .install_subdir = "pkgconfig",
     });
 
     const test_step = b.step("test", "Run Coupe SIMD math and C-ABI unit tests");
