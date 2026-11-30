@@ -12,7 +12,7 @@
 
 ## Overview
 
-**Coupe** replaces `graphene` from scratch in **Zig** using native `@Vector(4, f32)` SIMD operations and zero third-party dependencies. It produces both a native Zig/C static library (`libcoupe.a`) and a drop-in `libgraphene-1.0.so` shared library + C headers with **100% `gst-plugins-base` `libgraphene-1.0` C-ABI parity** (vectors, points, sizes, rectangles, matrices, quaternions, Euler angles, planes, boxes, triangles, frustums, spheres, rays, and quads) for GStreamer's OpenGL plugin pipeline inside **Pisco**.
+**Coupe** replaces `graphene` from scratch in 100% pure **Zig** (zero C implementation code) using native `@Vector(4, f32)` SIMD operations and zero third-party dependencies. It produces both a native Zig/C static library (`libcoupe.a`) and a drop-in `libgraphene-1.0.so` shared library — exporting thin C ABI compatibility headers in `include/graphene-1.0/` for drop-in C and GStreamer linking — with **100% `gst-plugins-base` `libgraphene-1.0` C-ABI parity** (vectors, points, sizes, rectangles, matrices, quaternions, Euler angles, planes, boxes, triangles, frustums, spheres, rays, and quads) for GStreamer's OpenGL plugin pipeline inside **Pisco**.
 
 ## Building & Testing
 
