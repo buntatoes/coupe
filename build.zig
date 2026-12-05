@@ -60,6 +60,7 @@ pub fn build(b: *std.Build) void {
         v_bin,
         "-arch",
         v_arch,
+        "-nocache",
         "-shared",
         "-gc",
         "none",
@@ -89,7 +90,7 @@ pub fn build(b: *std.Build) void {
     coupe_mod.addIncludePath(b.path("src"));
     coupe_mod.addCSourceFile(.{
         .file = generated_c,
-        .flags = &.{"-fPIC"},
+        .flags = &.{ "-fPIC", "-fvisibility=hidden" },
     });
     coupe_mod.linkSystemLibrary("m", .{});
 

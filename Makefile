@@ -16,8 +16,8 @@ TARGET_X64 ?= x86_64-linux-gnu.2.31
 TARGET_X86 ?= x86-linux-gnu.2.31
 TARGET_ARM64 ?= aarch64-linux-gnu.2.31
 
-VFLAGS := -shared -gc none -d no_segfault_handler -d no_backtrace -prod
-CFLAGS := -fPIC -O2 -g0 -Isrc
+VFLAGS := -nocache -shared -gc none -d no_segfault_handler -d no_backtrace -prod
+CFLAGS := -fPIC -O2 -g0 -fvisibility=hidden -Isrc
 
 .PHONY: all test cross clean
 
