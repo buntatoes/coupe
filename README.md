@@ -8,6 +8,9 @@
   <strong>From-scratch Apache-2.0 2D/3D/4D vector, matrix, quaternion, and geometry library in V with drop-in <code>libgraphene-1.0</code> C ABI compatibility for <a href="https://github.com/buntatoes/pisco">Pisco</a>.</strong>
 </p>
 
+> [!NOTE]
+> **Developer's Note:** I am currently in college for Computer Science and learning programming, with an understanding of the core concepts behind low-level languages and other programming languages. I personally designed this project and bounced ideas off of AI (Google Gemini / Antigravity), which assisted in its development.
+
 ## Overview
 
 Implemented in **`-gc none` V** (`src/*.v`) with a 16-byte-aligned C ABI header (`src/abi_types.h`) and `-fvisibility=hidden` symbol isolation, exporting all **49 `graphene_*` C ABI symbols** declared in `include/graphene-1.0/graphene.h` for `gst-plugins-base` across `x86_64`, `i386`, and `aarch64` (`glibc 2.31`).
