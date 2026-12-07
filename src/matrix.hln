@@ -1,0 +1,286 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Coupe: 4x4 matrix operations (graphene_matrix_t layout compatible).
+
+import vec
+
+extern "C" def sin(x: F64) -> F64 = "sin"
+extern "C" def cos(x: F64) -> F64 = "cos"
+extern "C" def tan(x: F64) -> F64 = "tan"
+
+const deg_to_rad: F64 = 0.017453292519943295
+
+@[nogc]
+def row4(a: F32, b: F32, c: F32, d: F32) -> StaticArray[F32, 4]
+  out = StaticArray[F32, 4].zero()
+  out[0] = a
+  out[1] = b
+  out[2] = c
+  out[3] = d
+  out
+end
+
+@[nogc]
+def mul_row(r: StaticArray[F32, 4], m: Matrix) -> StaticArray[F32, 4]
+  row4(
+    r[0] * m.x[0] + r[1] * m.y[0] + r[2] * m.z[0] + r[3] * m.w[0],
+    r[0] * m.x[1] + r[1] * m.y[1] + r[2] * m.z[1] + r[3] * m.w[1],
+    r[0] * m.x[2] + r[1] * m.y[2] + r[2] * m.z[2] + r[3] * m.w[2],
+    r[0] * m.x[3] + r[1] * m.y[3] + r[2] * m.z[3] + r[3] * m.w[3]
+  )
+end
+
+@[repr(C)]
+@[align(16)]
+struct Matrix
+  x: StaticArray[F32, 4]
+  y: StaticArray[F32, 4]
+  z: StaticArray[F32, 4]
+  w: StaticArray[F32, 4]
+
+  @[nogc]
+  def to_float() -> StaticArray[F32, 16]
+    out = StaticArray[F32, 16].zero()
+    out[0] = @x[0]
+    out[1] = @x[1]
+    out[2] = @x[2]
+    out[3] = @x[3]
+    out[4] = @y[0]
+    out[5] = @y[1]
+    out[6] = @y[2]
+    out[7] = @y[3]
+    out[8] = @z[0]
+    out[9] = @z[1]
+    out[10] = @z[2]
+    out[11] = @z[3]
+    out[12] = @w[0]
+    out[13] = @w[1]
+    out[14] = @w[2]
+    out[15] = @w[3]
+    out
+  end
+
+  @[nogc]
+  def transform_vec4(v: Vec4) -> Vec4
+    vx = v.value[0]
+    vy = v.value[1]
+    vz = v.value[2]
+    vw = v.value[3]
+    vec.vec4_init(
+      vx * @x[0] + vy * @y[0] + vz * @z[0] + vw * @w[0],
+      vx * @x[1] + vy * @y[1] + vz * @z[1] + vw * @w[1],
+      vx * @x[2] + vy * @y[2] + vz * @z[2] + vw * @w[2],
+      vx * @x[3] + vy * @y[3] + vz * @z[3] + vw * @w[3]
+    )
+  end
+
+  @[nogc]
+  def transform_vec3(v: Vec3) -> Vec3
+    r = self.transform_vec4(vec.vec4_init(v.get_x(), v.get_y(), v.get_z(), 0.0.to_f32))
+    vec.vec3_init(r.get_x(), r.get_y(), r.get_z())
+  end
+
+  @[nogc]
+  def transform_point3d(px: F32, py: F32, pz: F32) -> StaticArray[F32, 3]
+    r = self.transform_vec4(vec.vec4_init(px, py, pz, 1.0.to_f32))
+    w = r.get_w()
+    out = StaticArray[F32, 3].zero()
+    if vec.abs_f32(w) > 0.000000000001.to_f32 and vec.abs_f32(w - 1.0.to_f32) > 0.000001.to_f32
+      out[0] = r.get_x() / w
+      out[1] = r.get_y() / w
+      out[2] = r.get_z() / w
+      return out
+    end
+    out[0] = r.get_x()
+    out[1] = r.get_y()
+    out[2] = r.get_z()
+    out
+  end
+
+  @[nogc]
+  def multiply(b: Matrix) -> Matrix
+    Matrix.new(mul_row(@x, b), mul_row(@y, b), mul_row(@z, b), mul_row(@w, b))
+  end
+
+  @[nogc]
+  def transpose() -> Matrix
+    Matrix.new(
+      row4(@x[0], @y[0], @z[0], @w[0]),
+      row4(@x[1], @y[1], @z[1], @w[1]),
+      row4(@x[2], @y[2], @z[2], @w[2]),
+      row4(@x[3], @y[3], @z[3], @w[3])
+    )
+  end
+
+  @[nogc]
+  def near(b: Matrix, eps: F32) -> Bool
+    i: Usize = 0
+    while i < 4
+      if vec.abs_f32(@x[i] - b.x[i]) > eps
+        return false
+      end
+      if vec.abs_f32(@y[i] - b.y[i]) > eps
+        return false
+      end
+      if vec.abs_f32(@z[i] - b.z[i]) > eps
+        return false
+      end
+      if vec.abs_f32(@w[i] - b.w[i]) > eps
+        return false
+      end
+      i += 1
+    end
+    true
+  end
+
+  @[nogc]
+  def is_identity() -> Bool
+    self.near(matrix_identity(), 0.00001.to_f32)
+  end
+
+  @[nogc]
+  def inverse() -> Matrix?
+    m = self.to_float()
+    inv = StaticArray[F32, 16].zero()
+
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10]
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10]
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9]
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9]
+
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10]
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10]
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9]
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9]
+
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6]
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6]
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5]
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5]
+
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6]
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6]
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5]
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5]
+
+    det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12]
+    if vec.abs_f32(det) < 0.000000000001.to_f32
+      return nil
+    end
+    inv_det = 1.0.to_f32 / det
+    i: Usize = 0
+    while i < 16
+      inv[i] = inv[i] * inv_det
+      i += 1
+    end
+    matrix_from_float(inv)
+  end
+end
+
+@[nogc]
+def matrix_identity() -> Matrix
+  z = 0.0.to_f32
+  o = 1.0.to_f32
+  Matrix.new(
+    row4(o, z, z, z),
+    row4(z, o, z, z),
+    row4(z, z, o, z),
+    row4(z, z, z, o)
+  )
+end
+
+@[nogc]
+def matrix_from_float(v: StaticArray[F32, 16]) -> Matrix
+  Matrix.new(
+    row4(v[0], v[1], v[2], v[3]),
+    row4(v[4], v[5], v[6], v[7]),
+    row4(v[8], v[9], v[10], v[11]),
+    row4(v[12], v[13], v[14], v[15])
+  )
+end
+
+@[nogc]
+def matrix_from_translation(tx: F32, ty: F32, tz: F32) -> Matrix
+  z = 0.0.to_f32
+  o = 1.0.to_f32
+  Matrix.new(
+    row4(o, z, z, z),
+    row4(z, o, z, z),
+    row4(z, z, o, z),
+    row4(tx, ty, tz, o)
+  )
+end
+
+@[nogc]
+def matrix_from_scale(sx: F32, sy: F32, sz: F32) -> Matrix
+  z = 0.0.to_f32
+  o = 1.0.to_f32
+  Matrix.new(
+    row4(sx, z, z, z),
+    row4(z, sy, z, z),
+    row4(z, z, sz, z),
+    row4(z, z, z, o)
+  )
+end
+
+@[nogc]
+def matrix_from_perspective(fovy_deg: F32, aspect: F32, z_near: F32, z_far: F32) -> Matrix
+  fovy_rad = fovy_deg.to_f64 * deg_to_rad
+  f = (1.0 / tan(fovy_rad * 0.5)).to_f32
+  nf = 1.0.to_f32 / (z_near - z_far)
+  z = 0.0.to_f32
+  Matrix.new(
+    row4(f / aspect, z, z, z),
+    row4(z, f, z, z),
+    row4(z, z, (z_far + z_near) * nf, -1.0.to_f32),
+    row4(z, z, (2.0.to_f32 * z_far * z_near) * nf, z)
+  )
+end
+
+@[nogc]
+def matrix_from_ortho(left: F32, right: F32, top: F32, bottom: F32, z_near: F32, z_far: F32) -> Matrix
+  dx = right - left
+  dy = top - bottom
+  dz = z_far - z_near
+  z = 0.0.to_f32
+  Matrix.new(
+    row4(2.0.to_f32 / dx, z, z, z),
+    row4(z, 2.0.to_f32 / dy, z, z),
+    row4(z, z, -2.0.to_f32 / dz, z),
+    row4(-(right + left) / dx, -(top + bottom) / dy, -(z_far + z_near) / dz, 1.0.to_f32)
+  )
+end
+
+@[nogc]
+def matrix_from_rotate(angle_deg: F32, axis: Vec3) -> Matrix
+  n = axis.normalize()
+  rad = angle_deg.to_f64 * deg_to_rad
+  c = cos(rad).to_f32
+  s = sin(rad).to_f32
+  t = 1.0.to_f32 - c
+  ax = n.get_x()
+  ay = n.get_y()
+  az = n.get_z()
+  z = 0.0.to_f32
+  Matrix.new(
+    row4(t * ax * ax + c, t * ax * ay + s * az, t * ax * az - s * ay, z),
+    row4(t * ax * ay - s * az, t * ay * ay + c, t * ay * az + s * ax, z),
+    row4(t * ax * az + s * ay, t * ay * az - s * ax, t * az * az + c, z),
+    row4(z, z, z, 1.0.to_f32)
+  )
+end
+
+@[nogc]
+def matrix_from_look_at(eye: Vec3, center: Vec3, up: Vec3) -> Matrix
+  zv = eye.sub(center).normalize()
+  xv = up.cross(zv).normalize()
+  yv = zv.cross(xv)
+  z = 0.0.to_f32
+  Matrix.new(
+    row4(xv.get_x(), yv.get_x(), zv.get_x(), z),
+    row4(xv.get_y(), yv.get_y(), zv.get_y(), z),
+    row4(xv.get_z(), yv.get_z(), zv.get_z(), z),
+    row4(-xv.dot(eye), -yv.dot(eye), -zv.dot(eye), 1.0.to_f32)
+  )
+end

@@ -1,0 +1,5 @@
+name = "coupe"
+version = "0.2.0"
+entry = "src/c_abi.hln"
+opt = 2
+nogc = true

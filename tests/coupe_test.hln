@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+
+import "std/test" as t
+import vec
+import matrix
+import geom
+import c_abi
+
+def approx_eq(a: F32, b: F32, eps: F32) -> Bool
+  vec.abs_f32(a - b) <= eps
+end
+
+def test_vec2_ops() -> Void
+  a = vec.vec2_init(3.0.to_f32, 4.0.to_f32)
+  b = vec.vec2_init(1.0.to_f32, 2.0.to_f32)
+  t.assert(approx_eq(a.get_x(), 3.0.to_f32, 0.000001.to_f32), "vec2 x")
+  t.assert(approx_eq(a.get_y(), 4.0.to_f32, 0.000001.to_f32), "vec2 y")
+  t.assert(a.add(b).near(vec.vec2_init(4.0.to_f32, 6.0.to_f32), 0.000001.to_f32), "vec2 add")
+  t.assert(a.sub(b).near(vec.vec2_init(2.0.to_f32, 2.0.to_f32), 0.000001.to_f32), "vec2 sub")
+  t.assert(a.mul(b).near(vec.vec2_init(3.0.to_f32, 8.0.to_f32), 0.000001.to_f32), "vec2 mul")
+  t.assert(approx_eq(a.dot(b), 11.0.to_f32, 0.000001.to_f32), "vec2 dot")
+  t.assert(approx_eq(a.length(), 5.0.to_f32, 0.000001.to_f32), "vec2 length")
+  t.assert(a.normalize().near(vec.vec2_init(0.6.to_f32, 0.8.to_f32), 0.00001.to_f32), "vec2 normalize")
+  t.assert(vec.vec2_zero().normalize().near(vec.vec2_zero(), 0.000001.to_f32), "vec2 zero normalize")
+  t.assert(vec.vec2_one().near(vec.vec2_init(1.0.to_f32, 1.0.to_f32), 0.000001.to_f32), "vec2 one")
+end
+
+def test_vec3_cross_dot_normalize() -> Void
+  x = vec.vec3_init(1.0.to_f32, 0.0.to_f32, 0.0.to_f32)
+  y = vec.vec3_init(0.0.to_f32, 1.0.to_f32, 0.0.to_f32)
+  z = x.cross(y)
+  t.assert(z.near(vec.vec3_init(0.0.to_f32, 0.0.to_f32, 1.0.to_f32), 0.000001.to_f32), "vec3 cross x*y == z")
+  t.assert(approx_eq(x.dot(y), 0.0.to_f32, 0.000001.to_f32), "vec3 dot orthogonal")
+  t.assert(approx_eq(vec.vec3_init(3.0.to_f32, 4.0.to_f32, 0.0.to_f32).normalize().length(), 1.0.to_f32, 0.000001.to_f32), "vec3 normalize length")
+  t.assert(vec.vec3_zero().normalize().near(vec.vec3_zero(), 0.000001.to_f32), "vec3 zero normalize")
+  t.assert(vec.vec3_one().scale(2.0.to_f32).near(vec.vec3_init(2.0.to_f32, 2.0.to_f32, 2.0.to_f32), 0.000001.to_f32), "vec3 one scale")
+end
+
+def test_vec4_ops() -> Void
+  v = vec.vec4_init(1.0.to_f32, 2.0.to_f32, 3.0.to_f32, 4.0.to_f32)
+  t.assert(approx_eq(v.get_x(), 1.0.to_f32, 0.000001.to_f32), "vec4 x")
+  t.assert(approx_eq(v.get_y(), 2.0.to_f32, 0.000001.to_f32), "vec4 y")
+  t.assert(approx_eq(v.get_z(), 3.0.to_f32, 0.000001.to_f32), "vec4 z")
+  t.assert(approx_eq(v.get_w(), 4.0.to_f32, 0.000001.to_f32), "vec4 w")
+  t.assert(approx_eq(v.dot(vec.vec4_one()), 10.0.to_f32, 0.000001.to_f32), "vec4 dot one")
+  t.assert(approx_eq(v.normalize().length(), 1.0.to_f32, 0.00001.to_f32), "vec4 normalize length")
+end
+
+def test_matrix_multiply_translate_look_at_inverse() -> Void
+  tr = matrix.matrix_from_translation(3.0.to_f32, -5.0.to_f32, 7.0.to_f32)
+  sc = matrix.matrix_from_scale(2.0.to_f32, 4.0.to_f32, 0.5.to_f32)
+  m = sc.multiply(tr)
+  inv = m.inverse()
+  t.assert(inv != nil, "matrix inverse exists")
+  if inv != nil
+    prod = m.multiply(inv)
+    t.assert(prod.is_identity(), "m * m^-1 == identity")
+  end
+
+  singular = matrix.matrix_from_scale(0.0.to_f32, 0.0.to_f32, 0.0.to_f32)
+  t.assert(singular.inverse() == nil, "singular matrix inverse is nil")
+
+  pt = tr.transform_point3d(1.0.to_f32, 2.0.to_f32, 3.0.to_f32)
+  t.assert(approx_eq(pt[0], 4.0.to_f32, 0.00001.to_f32), "transform_point3d x")
+  t.assert(approx_eq(pt[1], -3.0.to_f32, 0.00001.to_f32), "transform_point3d y")
+  t.assert(approx_eq(pt[2], 10.0.to_f32, 0.00001.to_f32), "transform_point3d z")
+
+  rot_p = matrix.matrix_from_rotate(90.0.to_f32, vec.vec3_init(0.0.to_f32, 0.0.to_f32, 1.0.to_f32))
+  rot_n = matrix.matrix_from_rotate(-90.0.to_f32, vec.vec3_init(0.0.to_f32, 0.0.to_f32, 1.0.to_f32))
+  t.assert(rot_p.multiply(rot_n).is_identity(), "rotate 90 * -90 == identity")
+  t.assert(rot_p.transpose().near(rot_n, 0.00001.to_f32), "rotation transpose == inverse")
+
+  persp = matrix.matrix_from_perspective(60.0.to_f32, (16.0 / 9.0).to_f32, 0.1.to_f32, 100.0.to_f32)
+  t.assert(persp.inverse() != nil, "perspective inverse exists")
+
+  ortho = matrix.matrix_from_ortho(-1.0.to_f32, 1.0.to_f32, 1.0.to_f32, -1.0.to_f32, 0.1.to_f32, 10.0.to_f32)
+  t.assert(ortho.inverse() != nil, "ortho inverse exists")
+
+  view = matrix.matrix_from_look_at(
+    vec.vec3_init(0.0.to_f32, 0.0.to_f32, 5.0.to_f32),
+    vec.vec3_init(0.0.to_f32, 0.0.to_f32, 0.0.to_f32),
+    vec.vec3_init(0.0.to_f32, 1.0.to_f32, 0.0.to_f32)
+  )
+  t.assert(view.inverse() != nil, "look_at inverse exists")
+end
+
+def test_plane_and_ray_intersection() -> Void
+  plane = geom.plane_from_points(
+    geom.point3d_init(0.0.to_f32, 0.0.to_f32, 0.0.to_f32),
+    geom.point3d_init(1.0.to_f32, 0.0.to_f32, 0.0.to_f32),
+    geom.point3d_init(0.0.to_f32, 1.0.to_f32, 0.0.to_f32)
+  )
+  ray = geom.ray_from_vec3(
+    vec.vec3_init(2.0.to_f32, 3.0.to_f32, 10.0.to_f32),
+    vec.vec3_init(0.0.to_f32, 0.0.to_f32, -1.0.to_f32)
+  )
+  dist = ray.distance_to_plane(plane)
+  t.assert(approx_eq(dist, 10.0.to_f32, 0.00001.to_f32), "ray distance to plane")
+  hit = ray.position_at(dist)
+  t.assert(approx_eq(hit.x, 2.0.to_f32, 0.00001.to_f32), "ray hit x")
+  t.assert(approx_eq(hit.y, 3.0.to_f32, 0.00001.to_f32), "ray hit y")
+  t.assert(approx_eq(hit.z, 0.0.to_f32, 0.00001.to_f32), "ray hit z")
+
+  parallel = geom.ray_from_vec3(
+    vec.vec3_init(0.0.to_f32, 0.0.to_f32, 1.0.to_f32),
+    vec.vec3_init(1.0.to_f32, 0.0.to_f32, 0.0.to_f32)
+  )
+  t.assert(parallel.distance_to_plane(plane) > 1000000.0.to_f32, "parallel ray yields +inf")
+end
+
+def test_geom_primitives_and_quaternion() -> Void
+  p1 = geom.point_init(0.0.to_f32, 0.0.to_f32)
+  p2 = geom.point_init(3.0.to_f32, 4.0.to_f32)
+  t.assert(approx_eq(p1.distance(p2), 5.0.to_f32, 0.000001.to_f32), "point distance")
+
+  r = geom.rect_init(10.0.to_f32, 20.0.to_f32, 30.0.to_f32, 40.0.to_f32)
+  t.assert(r.contains_point(geom.point_init(25.0.to_f32, 35.0.to_f32)), "rect contains inside point")
+  t.assert(!r.contains_point(geom.point_init(5.0.to_f32, 35.0.to_f32)), "rect excludes outside point")
+
+  q = geom.quaternion_identity()
+  t.assert(q.to_matrix().is_identity(), "identity quaternion to matrix")
+  t.assert(q.multiply(q).to_matrix().is_identity(), "identity quaternion multiply")
+
+  bx = geom.box_init(
+    geom.point3d_init(-1.0.to_f32, -2.0.to_f32, -3.0.to_f32),
+    geom.point3d_init(1.0.to_f32, 2.0.to_f32, 3.0.to_f32)
+  )
+  t.assert(approx_eq(bx.max.get_z(), 3.0.to_f32, 0.000001.to_f32), "box max z")
+end
+
+def test_c_abi_alloc_and_axes() -> Void
+  va = c_abi.graphene_vec3_alloc()
+  t.assert(va != nil, "graphene_vec3_alloc non-nil")
+  if va != nil
+    t.assert_eq_i64((va.to_usize % 16).to_i64, 0, "graphene_vec3_alloc 16-byte aligned")
+    _ = c_abi.graphene_vec3_init(va, 3.0.to_f32, 4.0.to_f32, 0.0.to_f32)
+    t.assert(approx_eq(c_abi.graphene_vec3_get_x(va), 3.0.to_f32, 0.000001.to_f32), "c_abi vec3 x")
+    c_abi.graphene_vec3_free(va)
+  end
+  c_abi.graphene_vec3_free(nil)
+
+  xa = c_abi.graphene_vec3_x_axis()
+  ya = c_abi.graphene_vec3_y_axis()
+  za = c_abi.graphene_vec3_z_axis()
+  t.assert_eq_i64((xa.to_usize % 16).to_i64, 0, "x_axis 16-byte aligned")
+  t.assert(approx_eq(c_abi.graphene_vec3_get_x(xa), 1.0.to_f32, 0.000001.to_f32), "x_axis.x == 1")
+  t.assert(approx_eq(c_abi.graphene_vec3_get_y(ya), 1.0.to_f32, 0.000001.to_f32), "y_axis.y == 1")
+  t.assert(approx_eq(c_abi.graphene_vec3_get_z(za), 1.0.to_f32, 0.000001.to_f32), "z_axis.z == 1")
+
+  ma = c_abi.graphene_matrix_alloc()
+  t.assert(ma != nil, "graphene_matrix_alloc non-nil")
+  if ma != nil
+    t.assert_eq_i64((ma.to_usize % 16).to_i64, 0, "graphene_matrix_alloc 16-byte aligned")
+    _ = c_abi.graphene_matrix_init_identity(ma)
+    t.assert(c_abi.graphene_matrix_is_identity(ma), "c_abi matrix is_identity")
+    c_abi.graphene_matrix_free(ma)
+  end
+  c_abi.graphene_matrix_free(nil)
+end

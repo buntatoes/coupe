@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Copyright (c) 2026 buntatoes
  *
- * C-ABI parity test verifying libgraphene-1.0 exports from Coupe V prototype.
+ * C-ABI parity test verifying libgraphene-1.0 exports from Coupe.
  */
 #include <assert.h>
 #include <math.h>

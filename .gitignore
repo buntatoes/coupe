@@ -1,7 +1,6 @@
 .zig-cache/
 zig-out/
 build/
-v-out/
 *.o
 *.so
 *.so.*

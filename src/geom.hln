@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Coupe: Geometry primitives (Point, Point3D, Size, Rect, Quaternion, Box, Sphere, Plane, Ray).
+
+import vec
+import matrix
+
+@[nogc]
+def f32_pos_inf() -> F32
+  bitcast[F32](0x7F800000.to_u32)
+end
+
+@[repr(C)]
+struct Point
+  x: F32
+  y: F32
+
+  @[nogc]
+  def distance(b: Point) -> F32
+    dx = @x - b.x
+    dy = @y - b.y
+    vec.sqrtf(dx * dx + dy * dy)
+  end
+end
+
+@[nogc]
+def point_init(x: F32, y: F32) -> Point
+  Point.new(x, y)
+end
+
+@[repr(C)]
+struct Point3D
+  x: F32
+  y: F32
+  z: F32
+
+  @[nogc]
+  def to_vec3() -> Vec3
+    vec.vec3_init(@x, @y, @z)
+  end
+
+  @[nogc]
+  def scale(factor: F32) -> Point3D
+    Point3D.new(@x * factor, @y * factor, @z * factor)
+  end
+end
+
+@[nogc]
+def point3d_init(x: F32, y: F32, z: F32) -> Point3D
+  Point3D.new(x, y, z)
+end
+
+@[repr(C)]
+struct Size
+  width: F32
+  height: F32
+end
+
+@[nogc]
+def size_init(w: F32, h: F32) -> Size
+  Size.new(w, h)
+end
+
+@[repr(C)]
+struct Rect
+  origin: Point
+  size: Size
+
+  @[nogc]
+  def contains_point(p: Point) -> Bool
+    (p.x >= @origin.x and p.x <= @origin.x + @size.width and p.y >= @origin.y and p.y <= @origin.y + @size.height)
+  end
+end
+
+@[nogc]
+def rect_init(x: F32, y: F32, w: F32, h: F32) -> Rect
+  Rect.new(Point.new(x, y), Size.new(w, h))
+end
+
+@[repr(C)]
+struct Quaternion
+  x: F32
+  y: F32
+  z: F32
+  w: F32
+
+  @[nogc]
+  def normalize() -> Quaternion
+    len = vec.sqrtf(@x * @x + @y * @y + @z * @z + @w * @w)
+    if len == 0.0.to_f32
+      return quaternion_identity()
+    end
+    Quaternion.new(@x / len, @y / len, @z / len, @w / len)
+  end
+
+  @[nogc]
+  def multiply(b: Quaternion) -> Quaternion
+    Quaternion.new(
+      @w * b.x + @x * b.w + @y * b.z - @z * b.y,
+      @w * b.y - @x * b.z + @y * b.w + @z * b.x,
+      @w * b.z + @x * b.y - @y * b.x + @z * b.w,
+      @w * b.w - @x * b.x - @y * b.y - @z * b.z
+    )
+  end
+
+  @[nogc]
+  def to_matrix() -> Matrix
+    q = self.normalize()
+    xx = q.x * q.x
+    yy = q.y * q.y
+    zz = q.z * q.z
+    xy = q.x * q.y
+    xz = q.x * q.z
+    yz = q.y * q.z
+    wx = q.w * q.x
+    wy = q.w * q.y
+    wz = q.w * q.z
+    o = 1.0.to_f32
+    two = 2.0.to_f32
+    z = 0.0.to_f32
+    Matrix.new(
+      matrix.row4(o - two * (yy + zz), two * (xy + wz), two * (xz - wy), z),
+      matrix.row4(two * (xy - wz), o - two * (xx + zz), two * (yz + wx), z),
+      matrix.row4(two * (xz + wy), two * (yz - wx), o - two * (xx + yy), z),
+      matrix.row4(z, z, z, o)
+    )
+  end
+end
+
+@[nogc]
+def quaternion_identity() -> Quaternion
+  Quaternion.new(0.0.to_f32, 0.0.to_f32, 0.0.to_f32, 1.0.to_f32)
+end
+
+@[repr(C)]
+@[align(16)]
+struct Box
+  min: Vec3
+  max: Vec3
+end
+
+@[nogc]
+def box_init(min_p: Point3D, max_p: Point3D) -> Box
+  Box.new(min_p.to_vec3(), max_p.to_vec3())
+end
+
+@[repr(C)]
+@[align(16)]
+struct Sphere
+  center: Vec3
+  radius: F32
+end
+
+@[nogc]
+def sphere_init(center: Vec3, radius: F32) -> Sphere
+  Sphere.new(center, radius)
+end
+
+@[repr(C)]
+@[align(16)]
+struct Plane
+  normal: Vec3
+  constant: F32
+end
+
+@[nogc]
+def plane_from_points(a: Point3D, b: Point3D, c: Point3D) -> Plane
+  va = a.to_vec3()
+  ab = b.to_vec3().sub(va)
+  ac = c.to_vec3().sub(va)
+  n = ab.cross(ac).normalize()
+  d = -n.dot(va)
+  Plane.new(n, d)
+end
+
+@[repr(C)]
+@[align(16)]
+struct Ray
+  origin: Vec3
+  direction: Vec3
+
+  @[nogc]
+  def distance_to_plane(p: Plane) -> F32
+    denom = p.normal.dot(@direction)
+    if vec.abs_f32(denom) < 0.000000000001.to_f32
+      return f32_pos_inf()
+    end
+    t = -(p.normal.dot(@origin) + p.constant) / denom
+    if t >= 0.0.to_f32
+      return t
+    end
+    f32_pos_inf()
+  end
+
+  @[nogc]
+  def position_at(t: F32) -> Point3D
+    p = @origin.add(@direction.scale(t))
+    Point3D.new(p.get_x(), p.get_y(), p.get_z())
+  end
+end
+
+@[nogc]
+def ray_from_vec3(origin: Vec3?, direction: Vec3?) -> Ray
+  o = origin ?? vec.vec3_zero()
+  d = vec.vec3_zero()
+  if direction != nil
+    d = direction.normalize()
+  end
+  Ray.new(o, d)
+end

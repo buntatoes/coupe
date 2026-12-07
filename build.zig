@@ -13,23 +13,22 @@ fn applyPortableX86Baseline(query: std.Target.Query) std.Target.Query {
     return out;
 }
 
-fn resolveVCompiler(b: *std.Build, override: ?[]const u8) []const u8 {
-    if (override) |v_path| return v_path;
-    if (b.graph.environ_map.get("V")) |v_env| {
-        if (v_env.len > 0) return v_env;
+fn resolveHCompiler(b: *std.Build, override: ?[]const u8) []const u8 {
+    if (override) |hlc_path| return hlc_path;
+    if (b.graph.environ_map.get("HLC")) |hlc_env| {
+        if (hlc_env.len > 0) return hlc_env;
     }
 
     if (b.graph.environ_map.get("HOME")) |home| {
         const candidates = [_][]const u8{
-            "v",
-            b.fmt("{s}/.local/bin/v", .{home}),
-            b.fmt("{s}/v/v", .{home}),
+            "hlc",
+            b.fmt("{s}/.local/bin/hlc", .{home}),
         };
         if (b.findProgram(.{ .names = &candidates })) |found| return found;
     } else {
-        if (b.findProgram(.{ .names = &.{"v"} })) |found| return found;
+        if (b.findProgram(.{ .names = &.{"hlc"} })) |found| return found;
     }
-    return "v";
+    return "hlc";
 }
 
 pub fn build(b: *std.Build) void {
@@ -37,7 +36,7 @@ pub fn build(b: *std.Build) void {
     const target = b.resolveTargetQuery(target_query);
     const optimize = b.standardOptimizeOption(.{});
     const glibc_compat = b.option(bool, "glibc-compat", "Target glibc 2.31 for broad Linux compatibility (default: true in Release builds)") orelse (optimize != .debug);
-    const v_bin_opt = b.option([]const u8, "v-bin", "Path to V compiler binary (defaults to $V, PATH, $HOME/.local/bin/v, or $HOME/v/v)");
+    const hlc_bin_opt = b.option([]const u8, "hlc-bin", "Path to H compiler binary (defaults to $HLC, PATH, or $HOME/.local/bin/hlc)");
 
     const eff_target = if (glibc_compat and target.result.os.tag == .linux and target.result.abi.isGnu()) blk: {
         var compat_query = target_query;
@@ -48,38 +47,39 @@ pub fn build(b: *std.Build) void {
         break :blk b.resolveTargetQuery(compat_query);
     } else target;
 
-    const v_bin = resolveVCompiler(b, v_bin_opt);
-    const v_arch: []const u8 = switch (eff_target.result.cpu.arch) {
-        .x86 => "x86",
-        .aarch64 => "arm64",
-        else => "amd64",
+    const hlc_bin = resolveHCompiler(b, hlc_bin_opt);
+    const hlc_target: []const u8 = switch (eff_target.result.cpu.arch) {
+        .x86 => "i686-linux-gnu",
+        .aarch64 => "aarch64-linux-gnu",
+        else => "x86_64-linux-gnu",
+    };
+    const hlc_opt: []const u8 = switch (optimize) {
+        .debug => "-O0",
+        .safe, .small => "-O2",
+        .fast => "-O3",
     };
 
-    // Transpile V modules to standalone C for the requested target architecture.
-    const v_emit = b.addSystemCommand(&.{
-        v_bin,
-        "-arch",
-        v_arch,
-        "-nocache",
-        "-shared",
-        "-gc",
-        "none",
-        "-d",
-        "no_segfault_handler",
-        "-d",
-        "no_backtrace",
-        "-prod",
-        "-o",
+    const hlc_obj = b.addSystemCommand(&.{
+        hlc_bin,
+        "-c",
+        "--no-gc",
+        "--pic",
+        "--visibility",
+        "hidden",
+        "--target",
+        hlc_target,
     });
-    const generated_c = v_emit.addOutputFileArg("coupe.c");
-    v_emit.addArg("src");
-    v_emit.setCwd(b.path("."));
-    v_emit.addFileInput(b.path("v.mod"));
-    v_emit.addFileInput(b.path("src/abi_types.h"));
-    v_emit.addFileInput(b.path("src/vec.v"));
-    v_emit.addFileInput(b.path("src/matrix.v"));
-    v_emit.addFileInput(b.path("src/geom.v"));
-    v_emit.addFileInput(b.path("src/c_abi.v"));
+    if (eff_target.result.cpu.arch == .x86_64) {
+        hlc_obj.addArgs(&.{ "--cpu", "x86-64-v2" });
+    }
+    hlc_obj.addArgs(&.{ hlc_opt, "-I", "src", "src/c_abi.hln", "-o" });
+    const coupe_obj = hlc_obj.addOutputFileArg("coupe.o");
+    hlc_obj.setCwd(b.path("."));
+    hlc_obj.addFileInput(b.path("h.toml"));
+    hlc_obj.addFileInput(b.path("src/vec.hln"));
+    hlc_obj.addFileInput(b.path("src/matrix.hln"));
+    hlc_obj.addFileInput(b.path("src/geom.hln"));
+    hlc_obj.addFileInput(b.path("src/c_abi.hln"));
 
     const coupe_mod = b.createModule(.{
         .target = eff_target,
@@ -87,11 +87,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
         .strip = (optimize != .debug),
     });
-    coupe_mod.addIncludePath(b.path("src"));
-    coupe_mod.addCSourceFile(.{
-        .file = generated_c,
-        .flags = &.{ "-fPIC", "-fvisibility=hidden" },
-    });
+    coupe_mod.addObjectFile(coupe_obj);
     coupe_mod.linkSystemLibrary("m", .{});
 
     // Drop-in libgraphene-1.0 shared library for GStreamer GL and native C consumers.
@@ -124,10 +120,10 @@ pub fn build(b: *std.Build) void {
     });
 
     // Unit + C-ABI parity test suite.
-    const test_step = b.step("test", "Run Coupe V unit tests and C-ABI parity tests");
-    const v_unit = b.addSystemCommand(&.{ v_bin, "-gc", "none", "test", "src/coupe_test.v" });
-    v_unit.setCwd(b.path("."));
-    test_step.dependOn(&v_unit.step);
+    const test_step = b.step("test", "Run Coupe H unit tests and C-ABI parity tests");
+    const hlc_unit = b.addSystemCommand(&.{ hlc_bin, "test" });
+    hlc_unit.setCwd(b.path("."));
+    test_step.dependOn(&hlc_unit.step);
 
     const parity_mod = b.createModule(.{
         .target = eff_target,

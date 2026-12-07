@@ -1,0 +1,531 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Coupe: Drop-in libgraphene-1.0 C ABI exports in H (gst-plugins-base GL parity).
+
+import vec
+import matrix
+import geom
+
+extern "C" def posix_memalign(memptr: Ptr[Ptr[Void]?], alignment: Usize, size: Usize) -> I32 = "posix_memalign"
+extern "C" def memset(dst: Ptr[Void], c: I32, n: Usize) -> Ptr[Void] = "memset"
+extern "C" def free(ptr: Ptr[Void]) -> Void = "free"
+
+@[repr(C)]
+@[align(16)]
+struct GrapheneVec2
+  v: StaticArray[F32, 4]
+end
+
+@[repr(C)]
+@[align(16)]
+struct GrapheneVec3
+  v: StaticArray[F32, 4]
+end
+
+@[repr(C)]
+@[align(16)]
+struct GrapheneVec4
+  v: StaticArray[F32, 4]
+end
+
+@[repr(C)]
+@[align(16)]
+struct GrapheneMatrix
+  m: StaticArray[F32, 16]
+end
+
+@[repr(C)]
+struct GraphenePoint3D
+  x: F32
+  y: F32
+  z: F32
+end
+
+@[repr(C)]
+struct GrapheneQuaternion
+  x: F32
+  y: F32
+  z: F32
+  w: F32
+end
+
+@[repr(C)]
+@[align(16)]
+struct GraphenePlane
+  normal: GrapheneVec3
+  constant: F32
+end
+
+@[repr(C)]
+@[align(16)]
+struct GrapheneRay
+  origin: GrapheneVec3
+  direction: GrapheneVec3
+end
+
+static_assert(sizeof[GrapheneVec2]() == 16, "graphene_vec2_t must be 16 bytes")
+static_assert(alignof[GrapheneVec2]() == 16, "graphene_vec2_t must be 16-byte aligned")
+static_assert(sizeof[GrapheneVec3]() == 16, "graphene_vec3_t must be 16 bytes")
+static_assert(alignof[GrapheneVec3]() == 16, "graphene_vec3_t must be 16-byte aligned")
+static_assert(sizeof[GrapheneVec4]() == 16, "graphene_vec4_t must be 16 bytes")
+static_assert(alignof[GrapheneVec4]() == 16, "graphene_vec4_t must be 16-byte aligned")
+static_assert(sizeof[GrapheneMatrix]() == 64, "graphene_matrix_t must be 64 bytes")
+static_assert(alignof[GrapheneMatrix]() == 16, "graphene_matrix_t must be 16-byte aligned")
+static_assert(sizeof[GraphenePoint3D]() == 12, "graphene_point3d_t must be 12 bytes")
+static_assert(alignof[GraphenePoint3D]() == 4, "graphene_point3d_t must be 4-byte aligned")
+static_assert(sizeof[GrapheneQuaternion]() == 16, "graphene_quaternion_t must be 16 bytes")
+static_assert(alignof[GrapheneQuaternion]() == 4, "graphene_quaternion_t must be 4-byte aligned")
+static_assert(sizeof[GraphenePlane]() == 32, "graphene_plane_t must be 32 bytes")
+static_assert(alignof[GraphenePlane]() == 16, "graphene_plane_t must be 16-byte aligned")
+static_assert(offsetof[GraphenePlane, constant]() == 16, "graphene_plane_t.constant offset must be 16")
+static_assert(sizeof[GrapheneRay]() == 32, "graphene_ray_t must be 32 bytes")
+static_assert(alignof[GrapheneRay]() == 16, "graphene_ray_t must be 16-byte aligned")
+static_assert(offsetof[GrapheneRay, direction]() == 16, "graphene_ray_t.direction offset must be 16")
+
+@[align(16)]
+const g_x_axis: StaticArray[F32, 4] = [1.0, 0.0, 0.0, 0.0]
+@[align(16)]
+const g_y_axis: StaticArray[F32, 4] = [0.0, 1.0, 0.0, 0.0]
+@[align(16)]
+const g_z_axis: StaticArray[F32, 4] = [0.0, 0.0, 1.0, 0.0]
+
+@[nogc]
+def to_vec3(v: Ptr[GrapheneVec3]) -> Vec3
+  arr = StaticArray[F32, 4].zero()
+  arr[0] = v.v[0]
+  arr[1] = v.v[1]
+  arr[2] = v.v[2]
+  arr[3] = v.v[3]
+  Vec3.new(arr)
+end
+
+@[nogc]
+def write_vec3(dst: Ptr[GrapheneVec3], src: Vec3) -> Void
+  dst.v[0] = src.value[0]
+  dst.v[1] = src.value[1]
+  dst.v[2] = src.value[2]
+  dst.v[3] = src.value[3]
+end
+
+@[nogc]
+def to_vec4(v: Ptr[GrapheneVec4]) -> Vec4
+  arr = StaticArray[F32, 4].zero()
+  arr[0] = v.v[0]
+  arr[1] = v.v[1]
+  arr[2] = v.v[2]
+  arr[3] = v.v[3]
+  Vec4.new(arr)
+end
+
+@[nogc]
+def write_vec4(dst: Ptr[GrapheneVec4], src: Vec4) -> Void
+  dst.v[0] = src.value[0]
+  dst.v[1] = src.value[1]
+  dst.v[2] = src.value[2]
+  dst.v[3] = src.value[3]
+end
+
+@[nogc]
+def to_matrix(m: Ptr[GrapheneMatrix]) -> Matrix
+  arr = StaticArray[F32, 16].zero()
+  i: Usize = 0
+  while i < 16
+    arr[i] = m.m[i]
+    i += 1
+  end
+  matrix.matrix_from_float(arr)
+end
+
+@[nogc]
+def write_matrix(dst: Ptr[GrapheneMatrix], src: Matrix) -> Void
+  f = src.to_float()
+  i: Usize = 0
+  while i < 16
+    dst.m[i] = f[i]
+    i += 1
+  end
+end
+
+@[nogc]
+def to_point3d(p: Ptr[GraphenePoint3D]) -> Point3D
+  geom.point3d_init(p.x, p.y, p.z)
+end
+
+@[nogc]
+def write_point3d(dst: Ptr[GraphenePoint3D], src: Point3D) -> Void
+  dst.x = src.x
+  dst.y = src.y
+  dst.z = src.z
+end
+
+@[nogc]
+def alloc_aligned16(size: Usize) -> Ptr[Void]?
+  raw: Ptr[Void]? = nil
+  if posix_memalign(&raw, 16.to_usize, size) != 0 or raw == nil
+    return nil
+  end
+  _ = memset(raw, 0, size)
+  raw
+end
+
+@[nogc]
+@[export("graphene_vec2_init")]
+def graphene_vec2_init(v: Ptr[GrapheneVec2], x: F32, y: F32) -> Ptr[GrapheneVec2]
+  v.v[0] = x
+  v.v[1] = y
+  v.v[2] = 0.0.to_f32
+  v.v[3] = 0.0.to_f32
+  v
+end
+
+@[nogc]
+@[export("graphene_vec2_get_x")]
+def graphene_vec2_get_x(v: Ptr[GrapheneVec2]) -> F32
+  v.v[0]
+end
+
+@[nogc]
+@[export("graphene_vec2_get_y")]
+def graphene_vec2_get_y(v: Ptr[GrapheneVec2]) -> F32
+  v.v[1]
+end
+
+@[nogc]
+@[export("graphene_vec3_alloc")]
+def graphene_vec3_alloc() -> Ptr[GrapheneVec3]?
+  p = alloc_aligned16(sizeof[GrapheneVec3]())
+  if p == nil
+    return nil
+  end
+  p.as_ptr[GrapheneVec3]()
+end
+
+@[nogc]
+@[export("graphene_vec3_free")]
+def graphene_vec3_free(v: Ptr[GrapheneVec3]?) -> Void
+  if v != nil
+    free(v.as_ptr[Void]())
+  end
+end
+
+@[nogc]
+@[export("graphene_vec3_init")]
+def graphene_vec3_init(v: Ptr[GrapheneVec3], x: F32, y: F32, z: F32) -> Ptr[GrapheneVec3]
+  write_vec3(v, vec.vec3_init(x, y, z))
+  v
+end
+
+@[nogc]
+@[export("graphene_vec3_get_x")]
+def graphene_vec3_get_x(v: Ptr[GrapheneVec3]) -> F32
+  v.v[0]
+end
+
+@[nogc]
+@[export("graphene_vec3_get_y")]
+def graphene_vec3_get_y(v: Ptr[GrapheneVec3]) -> F32
+  v.v[1]
+end
+
+@[nogc]
+@[export("graphene_vec3_get_z")]
+def graphene_vec3_get_z(v: Ptr[GrapheneVec3]) -> F32
+  v.v[2]
+end
+
+@[nogc]
+@[export("graphene_vec3_dot")]
+def graphene_vec3_dot(a: Ptr[GrapheneVec3], b: Ptr[GrapheneVec3]) -> F32
+  to_vec3(a).dot(to_vec3(b))
+end
+
+@[nogc]
+@[export("graphene_vec3_cross")]
+def graphene_vec3_cross(a: Ptr[GrapheneVec3], b: Ptr[GrapheneVec3], res: Ptr[GrapheneVec3]) -> Void
+  write_vec3(res, to_vec3(a).cross(to_vec3(b)))
+end
+
+@[nogc]
+@[export("graphene_vec3_normalize")]
+def graphene_vec3_normalize(v: Ptr[GrapheneVec3], res: Ptr[GrapheneVec3]) -> Void
+  write_vec3(res, to_vec3(v).normalize())
+end
+
+@[nogc]
+@[export("graphene_vec3_x_axis")]
+def graphene_vec3_x_axis() -> Ptr[GrapheneVec3]
+  (&g_x_axis).as_ptr[GrapheneVec3]()
+end
+
+@[nogc]
+@[export("graphene_vec3_y_axis")]
+def graphene_vec3_y_axis() -> Ptr[GrapheneVec3]
+  (&g_y_axis).as_ptr[GrapheneVec3]()
+end
+
+@[nogc]
+@[export("graphene_vec3_z_axis")]
+def graphene_vec3_z_axis() -> Ptr[GrapheneVec3]
+  (&g_z_axis).as_ptr[GrapheneVec3]()
+end
+
+@[nogc]
+@[export("graphene_vec4_init")]
+def graphene_vec4_init(v: Ptr[GrapheneVec4], x: F32, y: F32, z: F32, w: F32) -> Ptr[GrapheneVec4]
+  write_vec4(v, vec.vec4_init(x, y, z, w))
+  v
+end
+
+@[nogc]
+@[export("graphene_vec4_get_x")]
+def graphene_vec4_get_x(v: Ptr[GrapheneVec4]) -> F32
+  v.v[0]
+end
+
+@[nogc]
+@[export("graphene_vec4_get_y")]
+def graphene_vec4_get_y(v: Ptr[GrapheneVec4]) -> F32
+  v.v[1]
+end
+
+@[nogc]
+@[export("graphene_vec4_get_z")]
+def graphene_vec4_get_z(v: Ptr[GrapheneVec4]) -> F32
+  v.v[2]
+end
+
+@[nogc]
+@[export("graphene_vec4_get_w")]
+def graphene_vec4_get_w(v: Ptr[GrapheneVec4]) -> F32
+  v.v[3]
+end
+
+@[nogc]
+@[export("graphene_matrix_alloc")]
+def graphene_matrix_alloc() -> Ptr[GrapheneMatrix]?
+  p = alloc_aligned16(sizeof[GrapheneMatrix]())
+  if p == nil
+    return nil
+  end
+  p.as_ptr[GrapheneMatrix]()
+end
+
+@[nogc]
+@[export("graphene_matrix_free")]
+def graphene_matrix_free(m: Ptr[GrapheneMatrix]?) -> Void
+  if m != nil
+    free(m.as_ptr[Void]())
+  end
+end
+
+@[nogc]
+@[export("graphene_matrix_init_identity")]
+def graphene_matrix_init_identity(m: Ptr[GrapheneMatrix]) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_identity())
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_from_float")]
+def graphene_matrix_init_from_float(m: Ptr[GrapheneMatrix], v: Ptr[F32]) -> Ptr[GrapheneMatrix]
+  i: Usize = 0
+  while i < 16
+    m.m[i] = v[i]
+    i += 1
+  end
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_to_float")]
+def graphene_matrix_to_float(m: Ptr[GrapheneMatrix], out: Ptr[F32]) -> Void
+  i: Usize = 0
+  while i < 16
+    out[i] = m.m[i]
+    i += 1
+  end
+end
+
+@[nogc]
+@[export("graphene_matrix_init_translate")]
+def graphene_matrix_init_translate(m: Ptr[GrapheneMatrix], p: Ptr[GraphenePoint3D]) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_translation(p.x, p.y, p.z))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_scale")]
+def graphene_matrix_init_scale(m: Ptr[GrapheneMatrix], sx: F32, sy: F32, sz: F32) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_scale(sx, sy, sz))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_perspective")]
+def graphene_matrix_init_perspective(m: Ptr[GrapheneMatrix], fovy: F32, aspect: F32, z_near: F32, z_far: F32) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_perspective(fovy, aspect, z_near, z_far))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_ortho")]
+def graphene_matrix_init_ortho(m: Ptr[GrapheneMatrix], left: F32, right: F32, top: F32, bottom: F32, z_near: F32, z_far: F32) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_ortho(left, right, top, bottom, z_near, z_far))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_rotate")]
+def graphene_matrix_init_rotate(m: Ptr[GrapheneMatrix], angle: F32, axis: Ptr[GrapheneVec3]) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_rotate(angle, to_vec3(axis)))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_init_look_at")]
+def graphene_matrix_init_look_at(m: Ptr[GrapheneMatrix], eye: Ptr[GrapheneVec3], center: Ptr[GrapheneVec3], up: Ptr[GrapheneVec3]) -> Ptr[GrapheneMatrix]
+  write_matrix(m, matrix.matrix_from_look_at(to_vec3(eye), to_vec3(center), to_vec3(up)))
+  m
+end
+
+@[nogc]
+@[export("graphene_matrix_translate")]
+def graphene_matrix_translate(m: Ptr[GrapheneMatrix], pos: Ptr[GraphenePoint3D]) -> Void
+  t = matrix.matrix_from_translation(pos.x, pos.y, pos.z)
+  write_matrix(m, t.multiply(to_matrix(m)))
+end
+
+@[nogc]
+@[export("graphene_matrix_scale")]
+def graphene_matrix_scale(m: Ptr[GrapheneMatrix], sx: F32, sy: F32, sz: F32) -> Void
+  s = matrix.matrix_from_scale(sx, sy, sz)
+  write_matrix(m, s.multiply(to_matrix(m)))
+end
+
+@[nogc]
+@[export("graphene_matrix_rotate")]
+def graphene_matrix_rotate(m: Ptr[GrapheneMatrix], angle: F32, axis: Ptr[GrapheneVec3]) -> Void
+  r = matrix.matrix_from_rotate(angle, to_vec3(axis))
+  write_matrix(m, r.multiply(to_matrix(m)))
+end
+
+@[nogc]
+@[export("graphene_matrix_multiply")]
+def graphene_matrix_multiply(a: Ptr[GrapheneMatrix], b: Ptr[GrapheneMatrix], res: Ptr[GrapheneMatrix]) -> Void
+  write_matrix(res, to_matrix(a).multiply(to_matrix(b)))
+end
+
+@[nogc]
+@[export("graphene_matrix_transpose")]
+def graphene_matrix_transpose(m: Ptr[GrapheneMatrix], res: Ptr[GrapheneMatrix]) -> Void
+  write_matrix(res, to_matrix(m).transpose())
+end
+
+@[nogc]
+@[export("graphene_matrix_inverse")]
+def graphene_matrix_inverse(m: Ptr[GrapheneMatrix], res: Ptr[GrapheneMatrix]) -> Bool
+  inv = to_matrix(m).inverse()
+  if inv != nil
+    write_matrix(res, inv)
+    return true
+  end
+  false
+end
+
+@[nogc]
+@[export("graphene_matrix_transform_vec3")]
+def graphene_matrix_transform_vec3(m: Ptr[GrapheneMatrix], v: Ptr[GrapheneVec3], res: Ptr[GrapheneVec3]) -> Void
+  write_vec3(res, to_matrix(m).transform_vec3(to_vec3(v)))
+end
+
+@[nogc]
+@[export("graphene_matrix_transform_vec4")]
+def graphene_matrix_transform_vec4(m: Ptr[GrapheneMatrix], v: Ptr[GrapheneVec4], res: Ptr[GrapheneVec4]) -> Void
+  write_vec4(res, to_matrix(m).transform_vec4(to_vec4(v)))
+end
+
+@[nogc]
+@[export("graphene_matrix_transform_point3d")]
+def graphene_matrix_transform_point3d(m: Ptr[GrapheneMatrix], p: Ptr[GraphenePoint3D], res: Ptr[GraphenePoint3D]) -> Void
+  t = to_matrix(m).transform_point3d(p.x, p.y, p.z)
+  write_point3d(res, geom.point3d_init(t[0], t[1], t[2]))
+end
+
+@[nogc]
+@[export("graphene_matrix_is_identity")]
+def graphene_matrix_is_identity(m: Ptr[GrapheneMatrix]) -> Bool
+  to_matrix(m).is_identity()
+end
+
+@[nogc]
+@[export("graphene_point3d_init")]
+def graphene_point3d_init(p: Ptr[GraphenePoint3D], x: F32, y: F32, z: F32) -> Ptr[GraphenePoint3D]
+  write_point3d(p, geom.point3d_init(x, y, z))
+  p
+end
+
+@[nogc]
+@[export("graphene_point3d_scale")]
+def graphene_point3d_scale(p: Ptr[GraphenePoint3D], factor: F32, res: Ptr[GraphenePoint3D]) -> Void
+  write_point3d(res, to_point3d(p).scale(factor))
+end
+
+@[nogc]
+@[export("graphene_plane_init_from_points")]
+def graphene_plane_init_from_points(p: Ptr[GraphenePlane], a: Ptr[GraphenePoint3D], b: Ptr[GraphenePoint3D], c: Ptr[GraphenePoint3D]) -> Ptr[GraphenePlane]
+  pl = geom.plane_from_points(to_point3d(a), to_point3d(b), to_point3d(c))
+  write_vec3(&p.normal, pl.normal)
+  p.constant = pl.constant
+  p
+end
+
+@[nogc]
+@[export("graphene_ray_init_from_vec3")]
+def graphene_ray_init_from_vec3(r: Ptr[GrapheneRay], origin: Ptr[GrapheneVec3]?, direction: Ptr[GrapheneVec3]?) -> Ptr[GrapheneRay]
+  o: Vec3? = nil
+  if origin != nil
+    o = to_vec3(origin)
+  end
+  d: Vec3? = nil
+  if direction != nil
+    d = to_vec3(direction)
+  end
+  ray = geom.ray_from_vec3(o, d)
+  write_vec3(&r.origin, ray.origin)
+  write_vec3(&r.direction, ray.direction)
+  r
+end
+
+@[nogc]
+@[export("graphene_ray_get_distance_to_plane")]
+def graphene_ray_get_distance_to_plane(r: Ptr[GrapheneRay], p: Ptr[GraphenePlane]) -> F32
+  ray = Ray.new(to_vec3(&r.origin), to_vec3(&r.direction))
+  plane = Plane.new(to_vec3(&p.normal), p.constant)
+  ray.distance_to_plane(plane)
+end
+
+@[nogc]
+@[export("graphene_ray_get_position_at")]
+def graphene_ray_get_position_at(r: Ptr[GrapheneRay], t: F32, res: Ptr[GraphenePoint3D]) -> Void
+  ray = Ray.new(to_vec3(&r.origin), to_vec3(&r.direction))
+  write_point3d(res, ray.position_at(t))
+end
+
+@[nogc]
+@[export("graphene_quaternion_init_identity")]
+def graphene_quaternion_init_identity(q: Ptr[GrapheneQuaternion]) -> Ptr[GrapheneQuaternion]
+  id = geom.quaternion_identity()
+  q.x = id.x
+  q.y = id.y
+  q.z = id.z
+  q.w = id.w
+  q
+end
+
+@[nogc]
+@[export("graphene_quaternion_to_matrix")]
+def graphene_quaternion_to_matrix(q: Ptr[GrapheneQuaternion], m: Ptr[GrapheneMatrix]) -> Void
+  quat = Quaternion.new(q.x, q.y, q.z, q.w)
+  write_matrix(m, quat.to_matrix())
+end

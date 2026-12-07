@@ -1,0 +1,284 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 buntatoes
+#
+# Coupe: 2D/3D/4D vector primitives in H.
+
+extern "C" def sqrtf(x: F32) -> F32 = "sqrtf"
+
+@[nogc]
+def abs_f32(x: F32) -> F32
+  if x < 0.0.to_f32
+    return -x
+  end
+  x
+end
+
+@[repr(C)]
+@[align(16)]
+struct Vec2
+  value: StaticArray[F32, 4]
+
+  @[nogc]
+  def get_x() -> F32
+    @value[0]
+  end
+
+  @[nogc]
+  def get_y() -> F32
+    @value[1]
+  end
+
+  @[nogc]
+  def add(b: Vec2) -> Vec2
+    vec2_init(@value[0] + b.value[0], @value[1] + b.value[1])
+  end
+
+  @[nogc]
+  def sub(b: Vec2) -> Vec2
+    vec2_init(@value[0] - b.value[0], @value[1] - b.value[1])
+  end
+
+  @[nogc]
+  def mul(b: Vec2) -> Vec2
+    vec2_init(@value[0] * b.value[0], @value[1] * b.value[1])
+  end
+
+  @[nogc]
+  def scale(factor: F32) -> Vec2
+    vec2_init(@value[0] * factor, @value[1] * factor)
+  end
+
+  @[nogc]
+  def dot(b: Vec2) -> F32
+    @value[0] * b.value[0] + @value[1] * b.value[1]
+  end
+
+  @[nogc]
+  def length() -> F32
+    sqrtf(self.dot(self))
+  end
+
+  @[nogc]
+  def normalize() -> Vec2
+    len = self.length()
+    if len == 0.0.to_f32
+      return vec2_zero()
+    end
+    self.scale(1.0.to_f32 / len)
+  end
+
+  @[nogc]
+  def near(b: Vec2, eps: F32) -> Bool
+    abs_f32(@value[0] - b.value[0]) <= eps and abs_f32(@value[1] - b.value[1]) <= eps
+  end
+end
+
+@[nogc]
+def vec2_init(x: F32, y: F32) -> Vec2
+  arr = StaticArray[F32, 4].zero()
+  arr[0] = x
+  arr[1] = y
+  Vec2.new(arr)
+end
+
+@[nogc]
+def vec2_zero() -> Vec2
+  Vec2.zero()
+end
+
+@[nogc]
+def vec2_one() -> Vec2
+  vec2_init(1.0.to_f32, 1.0.to_f32)
+end
+
+@[repr(C)]
+@[align(16)]
+struct Vec3
+  value: StaticArray[F32, 4]
+
+  @[nogc]
+  def get_x() -> F32
+    @value[0]
+  end
+
+  @[nogc]
+  def get_y() -> F32
+    @value[1]
+  end
+
+  @[nogc]
+  def get_z() -> F32
+    @value[2]
+  end
+
+  @[nogc]
+  def add(b: Vec3) -> Vec3
+    vec3_init(@value[0] + b.value[0], @value[1] + b.value[1], @value[2] + b.value[2])
+  end
+
+  @[nogc]
+  def sub(b: Vec3) -> Vec3
+    vec3_init(@value[0] - b.value[0], @value[1] - b.value[1], @value[2] - b.value[2])
+  end
+
+  @[nogc]
+  def mul(b: Vec3) -> Vec3
+    vec3_init(@value[0] * b.value[0], @value[1] * b.value[1], @value[2] * b.value[2])
+  end
+
+  @[nogc]
+  def scale(factor: F32) -> Vec3
+    vec3_init(@value[0] * factor, @value[1] * factor, @value[2] * factor)
+  end
+
+  @[nogc]
+  def dot(b: Vec3) -> F32
+    @value[0] * b.value[0] + @value[1] * b.value[1] + @value[2] * b.value[2]
+  end
+
+  @[nogc]
+  def cross(b: Vec3) -> Vec3
+    ax = @value[0]
+    ay = @value[1]
+    az = @value[2]
+    bx = b.value[0]
+    by = b.value[1]
+    bz = b.value[2]
+    vec3_init(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)
+  end
+
+  @[nogc]
+  def length() -> F32
+    sqrtf(self.dot(self))
+  end
+
+  @[nogc]
+  def normalize() -> Vec3
+    len = self.length()
+    if len == 0.0.to_f32
+      return vec3_zero()
+    end
+    self.scale(1.0.to_f32 / len)
+  end
+
+  @[nogc]
+  def near(b: Vec3, eps: F32) -> Bool
+    (abs_f32(@value[0] - b.value[0]) <= eps and abs_f32(@value[1] - b.value[1]) <= eps and abs_f32(@value[2] - b.value[2]) <= eps)
+  end
+end
+
+@[nogc]
+def vec3_init(x: F32, y: F32, z: F32) -> Vec3
+  arr = StaticArray[F32, 4].zero()
+  arr[0] = x
+  arr[1] = y
+  arr[2] = z
+  Vec3.new(arr)
+end
+
+@[nogc]
+def vec3_zero() -> Vec3
+  Vec3.zero()
+end
+
+@[nogc]
+def vec3_one() -> Vec3
+  vec3_init(1.0.to_f32, 1.0.to_f32, 1.0.to_f32)
+end
+
+@[repr(C)]
+@[align(16)]
+struct Vec4
+  value: StaticArray[F32, 4]
+
+  @[nogc]
+  def get_x() -> F32
+    @value[0]
+  end
+
+  @[nogc]
+  def get_y() -> F32
+    @value[1]
+  end
+
+  @[nogc]
+  def get_z() -> F32
+    @value[2]
+  end
+
+  @[nogc]
+  def get_w() -> F32
+    @value[3]
+  end
+
+  @[nogc]
+  def add(b: Vec4) -> Vec4
+    vec4_init(@value[0] + b.value[0], @value[1] + b.value[1], @value[2] + b.value[2], @value[3] + b.value[3])
+  end
+
+  @[nogc]
+  def sub(b: Vec4) -> Vec4
+    vec4_init(@value[0] - b.value[0], @value[1] - b.value[1], @value[2] - b.value[2], @value[3] - b.value[3])
+  end
+
+  @[nogc]
+  def mul(b: Vec4) -> Vec4
+    vec4_init(@value[0] * b.value[0], @value[1] * b.value[1], @value[2] * b.value[2], @value[3] * b.value[3])
+  end
+
+  @[nogc]
+  def scale(factor: F32) -> Vec4
+    vec4_init(@value[0] * factor, @value[1] * factor, @value[2] * factor, @value[3] * factor)
+  end
+
+  @[nogc]
+  def dot(b: Vec4) -> F32
+    @value[0] * b.value[0] + @value[1] * b.value[1] + @value[2] * b.value[2] + @value[3] * b.value[3]
+  end
+
+  @[nogc]
+  def length() -> F32
+    sqrtf(self.dot(self))
+  end
+
+  @[nogc]
+  def normalize() -> Vec4
+    len = self.length()
+    if len == 0.0.to_f32
+      return vec4_zero()
+    end
+    self.scale(1.0.to_f32 / len)
+  end
+
+  @[nogc]
+  def near(b: Vec4, eps: F32) -> Bool
+    i: Usize = 0
+    while i < 4
+      if abs_f32(@value[i] - b.value[i]) > eps
+        return false
+      end
+      i += 1
+    end
+    true
+  end
+end
+
+@[nogc]
+def vec4_init(x: F32, y: F32, z: F32, w: F32) -> Vec4
+  arr = StaticArray[F32, 4].zero()
+  arr[0] = x
+  arr[1] = y
+  arr[2] = z
+  arr[3] = w
+  Vec4.new(arr)
+end
+
+@[nogc]
+def vec4_zero() -> Vec4
+  Vec4.zero()
+end
+
+@[nogc]
+def vec4_one() -> Vec4
+  vec4_init(1.0.to_f32, 1.0.to_f32, 1.0.to_f32, 1.0.to_f32)
+end
