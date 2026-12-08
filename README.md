@@ -5,7 +5,7 @@
 <h1 align="center">Coupe</h1>
 
 <p align="center">
-  <strong>From-scratch Apache-2.0 2D/3D/4D vector, matrix, quaternion, and geometry library in H with drop-in <code>libgraphene-1.0</code> C ABI compatibility for <a href="https://github.com/buntatoes/pisco">Pisco</a>.</strong>
+  <strong>From-scratch BSD-3-Clause 2D/3D/4D vector, matrix, quaternion, and geometry library in H with drop-in <code>libgraphene-1.0</code> C ABI compatibility for <a href="https://github.com/buntatoes/pisco">Pisco</a>.</strong>
 </p>
 
 > [!NOTE]
@@ -35,4 +35,4 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/buntat
 
 ## License & Non-Affiliation
 
-Source code is `Apache-2.0` (`Copyright (c) 2026 buntatoes`; [LICENSE](LICENSE)). The Coupe name and logo are `All rights reserved`. Independent open-source project; not affiliated with Graphene, GStreamer, or Valve.
+Source code is `BSD-3-Clause` (`Copyright (c) 2026 buntatoes`; [LICENSE](LICENSE)). The Coupe name and logo are `All rights reserved`. Independent open-source project; not affiliated with Graphene, GStreamer, or Valve.

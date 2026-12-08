@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Rewrote Coupe completely from V to native `--no-gc` H (`src/*.hln`, `--cpu x86-64-v2 --visibility hidden`), removing the V toolchain dependency while preserving exact `libgraphene-1.0` C ABI symbol parity and linking only `libm` and `libc`.
 - Defaulted `x86_64` release builds to the portable `x86_64_v2` baseline (`glibc 2.31`).
 - Standardized repository layout, Linux `x86_64` platform documentation, licensing, trademark notices, and static `README.md`.
+- Relicensed Coupe from `Apache-2.0` to `BSD-3-Clause` across `LICENSE`, `NOTICE`, documentation, and source SPDX headers.
 
 ### Fixed
 - C ABI interop and build fixes across toolchain transitions.
